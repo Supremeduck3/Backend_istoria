@@ -1,125 +1,108 @@
-import dicaModel from './../models/dicaModel.js'
+import model from '../models/dicaModel.js';
 
-const TIPOS_VALIDOS = ['COMO_ESTUDAR', 'APRENDIZAGEM', 'VESTIBULARES'];
+const TIPOS_VALIDOS = ['como-estudar', 'aprendizagem', 'vestibulares'];
+
+function parseId(value) {
+    if (!/^[1-9]\d*$/.test(value)) return null;
+    const id = Number(value);
+    return Number.isSafeInteger(id) ? id : null;
+}
+
+function validFields(body, partial = false) {
+    if (!body || typeof body !== 'object' || Array.isArray(body)) {
+        return { error: 'Corpo da requisição inválido.' };
+    }
+    const allowed = partial ? ['numero', 'nome', 'descricao'] : ['tipo', 'numero', 'nome', 'descricao'];
+    const unknown = Object.keys(body).filter((key) => !allowed.includes(key));
+    if (unknown.length) return { error: `Campo(s) não permitido(s): ${unknown.join(', ')}.` };
+    if (partial && Object.keys(body).length === 0) return { error: 'Envie ao menos um campo para atualizar.' };
+    if (!partial && !TIPOS_VALIDOS.includes(body.tipo)) {
+        return { error: `O campo tipo deve ser um destes valores: ${TIPOS_VALIDOS.join(', ')}.` };
+    }
+
+    const data = {};
+    for (const field of ['numero', 'nome', 'descricao']) {
+        if (!Object.hasOwn(body, field)) {
+            if (!partial) return { error: `O campo ${field} é obrigatório.` };
+            continue;
+        }
+        if (field === 'numero') {
+            if (!Number.isInteger(body.numero)) return { error: 'O campo numero deve ser um número inteiro.' };
+        } else if (typeof body[field] !== 'string' || body[field].trim() === '') {
+            return { error: `O campo ${field} deve ser um texto válido.` };
+        }
+        data[field] = body[field];
+    }
+    return { data };
+}
 
 export const buscarTodos = async (req, res) => {
     try {
-        const data = await dicaModel.buscarTodos();
-        return res.status(200).json({ data });
+        return res.status(200).json({ data: await model.buscarTodos() });
     } catch (error) {
-        console.error('Erro ao buscar:', error);
+        console.error('Erro ao buscar dicas:', error);
         return res.status(500).json({ error: 'Erro ao buscar registros.' });
     }
 };
 
 export const criar = async (req, res) => {
-
+    const result = validFields(req.body);
+    if (result.error) return res.status(400).json({ error: result.error });
     try {
-        if(!req.body) {
-            return res.status(400).json({error: 'A requisição está vazia'});
-        }
-        const {tipo, nome, descricao} = req.body;
-        const campos = [tipo, nome, descricao]
-
-        if(campos.some(campo => typeof campo != 'string')){
-            return res.status(400).json({error: "Os campos tipo, descrição e nome devem ser caracteres(String) "});
-        }
-        if(!tipo || !descricao || !nome) {
-            return res.status(400).json({error: 'Os campos tipo, descrição e nome são obrigatórios e não podem ser vazios!'});
-        }
-        if (!TIPOS_VALIDOS.includes(tipo)) {
-            return res.status(400).json({error: `O tipo deve ser um destes: ${TIPOS_VALIDOS.join(', ')}`});
-        }
-        const dica = new dicaModel({tipo, descricao, nome});
-
-        const data = await dica.criar();
-        return res.status(201).json({message: 'Registro foi criado corretamente', data});
-    } catch(error){
-        console.error('Erro ao criar', error);
-        return res.status(500).json({error: 'Erro interno ao salvar registro'});
-    }
-}
-export const atualizar = async (req, res) => {
-    try {
-        const { id } = req.params;
-
-        if (isNaN(id)) {
-            return res.status(400).json({ error: 'ID inválido.' });
-        }
-
-        if (!req.body) {
-            return res.status(400).json({ error: 'Corpo da requisição vazio. Envie os dados!' });
-        }
-
-        const dicas = await dicaModel.buscarPorId(parseInt(id));
-
-        if (!dicas) {
-            return res.status(404).json({ error: 'Registro não encontrado para atualizar.' });
-        }
-
-        if (req.body.tipo !== undefined) {
-            if (!TIPOS_VALIDOS.includes(req.body.tipo)) {
-                return res.status(400).json({ error: `O tipo deve ser um destes: ${TIPOS_VALIDOS.join(', ')}` });
-            }
-            dicas.tipo = req.body.tipo;
-        }
-        if (req.body.descricao !== undefined) {
-            dicas.descricao = req.body.descricao;
-        }
-        if (req.body.nome !== undefined) {
-            dicas.nome = req.body.nome;
-        }
-        if (req.body.ordem !== undefined) {
-            dicas.ordem = req.body.ordem;
-        }
-        const data = await dicas.atualizar();
-
-        return res.status(200).json({ message: `O registro "${data.nome}" foi atualizado com sucesso!`, data });
+        const data = await model.criar(req.body.tipo, result.data);
+        return res.status(201).json({ message: 'Registro foi criado corretamente', data });
     } catch (error) {
-        console.error('Erro ao atualizar:', error);
-        return res.status(500).json({ error: 'Erro ao atualizar registro.' });
+        console.error('Erro ao criar dica:', error);
+        return res.status(500).json({ error: 'Erro interno ao salvar registro.' });
     }
 };
+
 export const buscarPorId = async (req, res) => {
+    const { tipo } = req.params;
+    const id = parseId(req.params.id);
+    if (!TIPOS_VALIDOS.includes(tipo)) return res.status(400).json({ error: 'Tipo de dica inválido.' });
+    if (id === null) return res.status(400).json({ error: 'ID inválido.' });
     try {
-        const { id } = req.params;
-
-        if (isNaN(id)) {
-            return res.status(400).json({ error: 'O ID enviado não é um número válido.' });
-        }
-
-        const Dica = await dicaModel.buscarPorId(parseInt(id));
-
-        if (!Dica) {
-            return res.status(404).json({ error: 'Registro não encontrado.' });
-        }
-
-        return res.status(200).json({ data: Dica });
+        const data = await model.buscarPorId(tipo, id);
+        if (!data) return res.status(404).json({ error: 'Registro não encontrado.' });
+        return res.status(200).json({ data });
     } catch (error) {
-        console.error('Erro ao buscar:', error);
+        console.error('Erro ao buscar dica:', error);
         return res.status(500).json({ error: 'Erro ao buscar registro.' });
     }
 };
 
-export const deletar = async (req, res) => {
+export const atualizar = async (req, res) => {
+    const { tipo } = req.params;
+    const id = parseId(req.params.id);
+    if (!TIPOS_VALIDOS.includes(tipo)) return res.status(400).json({ error: 'Tipo de dica inválido.' });
+    if (id === null) return res.status(400).json({ error: 'ID inválido.' });
+    const result = validFields(req.body, true);
+    if (result.error) return res.status(400).json({ error: result.error });
     try {
-        const { id } = req.params;
-
-        if (isNaN(id)) {
-            return res.status(400).json({ error: 'ID inválido.' });
+        if (!(await model.buscarPorId(tipo, id))) {
+            return res.status(404).json({ error: 'Registro não encontrado para atualizar.' });
         }
-
-        const dica = await dicaModel.buscarPorId(parseInt(id));
-
-        if (!dica) {
-            return res.status(404).json({ error: 'Registro não encontrado para deletar.' });
-        }
-
-        await dica.deletar();
-
-        return res.status(200).json({ message: `O registro "${dica.nome}" foi deletado com sucesso!`, deletado: dica });
+        const data = await model.atualizar(tipo, id, result.data);
+        return res.status(200).json({ message: `O registro "${data.nome}" foi atualizado com sucesso!`, data });
     } catch (error) {
-        console.error('Erro ao deletar:', error);
+        console.error('Erro ao atualizar dica:', error);
+        return res.status(500).json({ error: 'Erro ao atualizar registro.' });
+    }
+};
+
+export const deletar = async (req, res) => {
+    const { tipo } = req.params;
+    const id = parseId(req.params.id);
+    if (!TIPOS_VALIDOS.includes(tipo)) return res.status(400).json({ error: 'Tipo de dica inválido.' });
+    if (id === null) return res.status(400).json({ error: 'ID inválido.' });
+    try {
+        const data = await model.buscarPorId(tipo, id);
+        if (!data) return res.status(404).json({ error: 'Registro não encontrado para deletar.' });
+        await model.deletar(tipo, id);
+        return res.status(200).json({ message: `O registro "${data.nome}" foi deletado com sucesso!`, deletado: data });
+    } catch (error) {
+        console.error('Erro ao deletar dica:', error);
         return res.status(500).json({ error: 'Erro ao deletar registro.' });
     }
 };

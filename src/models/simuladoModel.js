@@ -1,58 +1,60 @@
-import prisma from "../lib/prismaClient.js";
+import prisma from '../lib/prismaClient.js';
 
+const includeAlternativas = { alternativas: true };
 
-export default class simuladoModel {
-    constructor({
-        id = null,
-        enunciado,
-        explicacao,
-        alternativa,
-        criadaEm,
-        atualizadaEm
-    } = {}) {
-        this.id = id;
-        this.enunciado = enunciado;
-        this.explicacao = explicacao;
-        this.alternativa = alternativa;
-        this.criadaEm = criadaEm;
-        this.atualizadaEm = atualizadaEm;
-    }
-    async criar() {
-        return prisma.simulado.create({
-            data: {
-                enunciado: this.enunciado,
-                explicacao: this.explicacao,
-                alternativa: this.alternativa,
-                criadaEm: this.criadaEm,
-                atualizadaEm: this.atualizadaEm
-            },
-        })
+export default class QuestaoModel {
+    static buscarTodos() {
+        return prisma.questao.findMany({ include: includeAlternativas });
     }
 
+    static buscarPorId(id) {
+        return prisma.questao.findUnique({ where: { id }, include: includeAlternativas });
+    }
 
-    async atualizar() {
-        return prisma.simulado.update({
-            where: { id: this.id },
+    static criar({ alternativas = [], ...data }) {
+        return prisma.questao.create({
             data: {
-                enunciado: this.enunciado,
-                explicacao: this.explicacao,
-                alternativa: this.alternativa,
+                ...data,
+                alternativas: {
+                    create: alternativas.map(({ texto, correta }) => ({ texto, correta })),
+                },
             },
+            include: includeAlternativas,
         });
     }
-    static async buscarTodos() {
-        return prisma.simulado.findMany();
-    }
 
-
-    static async buscarPorId(id) {
-        const data = await prisma.simulado.findUnique({ where: { id } });
-        if (!data) {
-            return null;
+    static async atualizar(id, { alternativas, ...data }) {
+        if (alternativas === undefined) {
+            return prisma.questao.update({
+                where: { id },
+                data,
+                include: includeAlternativas,
+            });
         }
-        return new simuladoModel(data);
+
+        return prisma.$transaction(async (transaction) => {
+            if (Object.keys(data).length) {
+                await transaction.questao.update({ where: { id }, data });
+            }
+            const retainedIds = alternativas.filter((item) => item.id !== undefined).map((item) => item.id);
+            await transaction.alternativa.deleteMany({
+                where: { questaoId: id, ...(retainedIds.length ? { id: { notIn: retainedIds } } : {}) },
+            });
+            for (const { id: alternativeId, texto, correta } of alternativas) {
+                if (alternativeId === undefined) {
+                    await transaction.alternativa.create({ data: { questaoId: id, texto, correta } });
+                } else {
+                    await transaction.alternativa.update({
+                        where: { id: alternativeId },
+                        data: { texto, correta },
+                    });
+                }
+            }
+            return transaction.questao.findUnique({ where: { id }, include: includeAlternativas });
+        });
     }
-    async deletar() {
-        return prisma.simulado.delete({ where: { id: this.id } });
+
+    static deletar(id) {
+        return prisma.questao.delete({ where: { id }, include: includeAlternativas });
     }
 }

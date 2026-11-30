@@ -5,8 +5,8 @@ const router = express.Router();
 
 router.post('/criar',dica.criar);
 router.get('/', dica.buscarTodos);
-router.get('/:id', dica.buscarPorId);
-router.delete('/:id',dica.deletar);
-router.put('/:id', dica.atualizar);
+router.get('/:tipo/:id', dica.buscarPorId);
+router.delete('/:tipo/:id',dica.deletar);
+router.put('/:tipo/:id', dica.atualizar);
 
 export default router

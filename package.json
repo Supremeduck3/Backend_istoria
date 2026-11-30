@@ -3,12 +3,13 @@
   "version": "1.0.0",
   "description": "",
   "main": "server.js",
- "scripts": {
-  "dev": "nodemon ./server.js",
-  "start": "node server.js",
-  "build": "prisma generate",
-  "seed": "node prisma/seed.js"
-},
+  "scripts": {
+    "dev": "nodemon ./server.js",
+    "start": "node server.js",
+    "build": "prisma generate",
+    "seed": "node prisma/seed.js",
+    "test": "node --test"
+  },
   "keywords": [],
   "type": "module",
   "devDependencies": {
@@ -16,6 +17,7 @@
     "prisma": "7.10.1"
   },
   "dependencies": {
+    "@clerk/express": "^2.0.0",
     "@prisma/adapter-pg": "7.10.1",
     "@prisma/client": "7.10.1",
     "cors": "^2.8.6",
