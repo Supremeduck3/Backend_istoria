@@ -42,7 +42,7 @@ function validate(body, fields, partial = false) {
             }
             data[name] = value;
         } else if (definition.type === 'date') {
-            if (!isValidDate(value)) {
+            if (typeof value !== 'string' || !isValidDate(value)) {
                 return { error: `O campo ${name} deve ser uma data válida.` };
             }
             data[name] = new Date(value);

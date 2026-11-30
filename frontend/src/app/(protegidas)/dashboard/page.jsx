@@ -1,7 +1,7 @@
 "use client";
 
 import { UserButton, useAuth, useUser } from "@clerk/nextjs";
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { ADMIN_RESOURCES } from "@/lib/adminResources";
 import { requestApi } from "@/lib/adminApi";
 import styles from "./page.module.css";
@@ -78,7 +78,7 @@ export default function DashboardPage() {
   );
   const isAdmin = user?.publicMetadata?.role === "admin";
 
-  async function loadRecords() {
+  const loadRecords = useCallback(async () => {
     setLoading(true);
     setError("");
 
@@ -91,13 +91,13 @@ export default function DashboardPage() {
     } finally {
       setLoading(false);
     }
-  }
+  }, [resource.endpoint]);
 
   useEffect(() => {
     if (userLoaded && isAdmin) {
       loadRecords();
     }
-  }, [selectedKey, userLoaded, isAdmin]);
+  }, [loadRecords, userLoaded, isAdmin]);
 
   function startCreate() {
     setEditingId(null);
@@ -270,10 +270,15 @@ export default function DashboardPage() {
           <h2>{editingId === null ? "Novo registro" : `Editar registro ${editingId}`}</h2>
           <form onSubmit={saveRecord}>
             {resource.fields.map((field) => (
-              <label className={styles.field} key={field.name}>
+              <label
+                className={styles.field}
+                htmlFor={`field-${field.name}`}
+                key={field.name}
+              >
                 <span>{field.label}</span>
                 {field.type === "textarea" || field.type === "json" ? (
                   <textarea
+                    id={`field-${field.name}`}
                     required={field.required}
                     rows={field.type === "json" ? 9 : 4}
                     value={form[field.name] ?? ""}
@@ -283,6 +288,7 @@ export default function DashboardPage() {
                   />
                 ) : field.type === "select" ? (
                   <select
+                    id={`field-${field.name}`}
                     required={field.required}
                     value={form[field.name] ?? ""}
                     onChange={(event) =>
@@ -298,6 +304,7 @@ export default function DashboardPage() {
                   </select>
                 ) : (
                   <input
+                    id={`field-${field.name}`}
                     required={field.required}
                     type={field.type || "text"}
                     value={form[field.name] ?? ""}
