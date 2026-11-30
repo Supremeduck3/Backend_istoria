@@ -1,20 +1,18 @@
 // Schema do Portal de História
-// Os nomes dos models seguem exatamente o que src/models/*.js chama:
-//   prisma.periodo, prisma.noticias, prisma.carreira, prisma.cursos,
-//   prisma.dicas, prisma.estagio, prisma.simulado, prisma.video, prisma.integrante
-// Os timestamps se chamam criadaEm / atualizadaEm (como nos models),
+// Baseado na Documentação do Backend.
+// Os timestamps se chamam criadaEm / atualizadaEm,
 // mas no banco viram created_at / updated_at.
-
+//
+// Models (prisma.<nome>):
+//   noticias, carreira, cursos, comoEstudar, aprendizagem, vestibulares,
+//   estagio, questao, alternativa, video, integrante
 generator client {
   provider = "prisma-client-js"
 }
-
 datasource db {
   provider = "postgresql"
 }
-
 // ---------- ENUMS ----------
-
 enum CategoriaPeriodo {
   PRE_HISTORIA
   ANTIGUIDADE
@@ -22,16 +20,8 @@ enum CategoriaPeriodo {
   IDADE_MODERNA
   IDADE_CONTEMPORANEA
 }
-
-enum TipoDica {
-  COMO_ESTUDAR
-  APRENDIZAGEM
-  VESTIBULARES
-}
-
 // ---------- PERÍODOS HISTÓRICOS ----------
 // Anos antes de Cristo são negativos (ex.: 4000 a.C. = -4000).
-
 model Periodo {
   id             Int              @id @default(autoincrement())
   categoria      CategoriaPeriodo @unique
@@ -40,139 +30,147 @@ model Periodo {
   figuraMarcante String           @map("figura_marcante")
   criadaEm       DateTime         @default(now()) @map("created_at")
   atualizadaEm   DateTime         @updatedAt @map("updated_at")
-
   @@map("periodos")
 }
-
-// ---------- NOTÍCIAS ----------
-
+// ---------- NOTÍCIAS (/noticias) ----------
+// Campos: id, imagem, categoria, titulo, linhaFina, autor, data, corpoTexto
 model Noticias {
   id           Int      @id @default(autoincrement())
-  titulo       String
+  imagem       String?
   categoria    String
+  titulo       String
   linhaFina    String   @map("linha_fina") @db.Text
-  corpo        String   @db.Text
   autor        String
-  fotoUrl      String?  @map("foto_url")
-  publicadaEm  DateTime @default(now()) @map("publicada_em")
+  data         DateTime @default(now())
+  corpoTexto   String   @map("corpo_texto") @db.Text
   criadaEm     DateTime @default(now()) @map("created_at")
   atualizadaEm DateTime @updatedAt @map("updated_at")
-
-  @@index([publicadaEm])
+  @@index([data])
   @@map("noticias")
 }
-
-// ---------- CARREIRAS ----------
-
+// ---------- CARREIRAS (/carreiras) ----------
+// Campos: id, numero, titulo, descricao, ondeAtua
 model Carreira {
   id           Int      @id @default(autoincrement())
-  ordem        Int      @default(0)
+  numero       Int
   titulo       String
   descricao    String   @db.Text
   ondeAtua     String   @map("onde_atua") @db.Text
   criadaEm     DateTime @default(now()) @map("created_at")
   atualizadaEm DateTime @updatedAt @map("updated_at")
-
-  @@index([ordem])
+  @@index([numero])
   @@map("carreiras")
 }
-
-// ---------- CURSOS ----------
-
+// ---------- HISTÓRIA NOS CURSOS TÉCNICOS (/historia-cursos) ----------
+// Campos: id, numero, nome, descricao
 model Cursos {
   id           Int      @id @default(autoincrement())
-  ordem        Int      @default(0)
+  numero       Int
   nome         String
   descricao    String   @db.Text
   criadaEm     DateTime @default(now()) @map("created_at")
   atualizadaEm DateTime @updatedAt @map("updated_at")
-
-  @@index([ordem])
+  @@index([numero])
   @@map("cursos")
 }
-
-// ---------- DICAS ----------
-
-model Dicas {
+// ---------- DICAS: três tabelas independentes ----------
+// Campos de cada uma: id, numero, nome, descricao
+// /dicas/como-estudar
+model ComoEstudar {
   id           Int      @id @default(autoincrement())
-  tipo         TipoDica
-  ordem        Int      @default(0)
+  numero       Int
   nome         String
   descricao    String   @db.Text
   criadaEm     DateTime @default(now()) @map("created_at")
   atualizadaEm DateTime @updatedAt @map("updated_at")
-
-  @@index([tipo, ordem])
-  @@map("dicas")
+  @@index([numero])
+  @@map("dicas_como_estudar")
 }
-
-// ---------- ESTÁGIO ----------
-
+// /dicas/aprendizagem
+model Aprendizagem {
+  id           Int      @id @default(autoincrement())
+  numero       Int
+  nome         String
+  descricao    String   @db.Text
+  criadaEm     DateTime @default(now()) @map("created_at")
+  atualizadaEm DateTime @updatedAt @map("updated_at")
+  @@index([numero])
+  @@map("dicas_aprendizagem")
+}
+// /dicas/vestibulares
+model Vestibulares {
+  id           Int      @id @default(autoincrement())
+  numero       Int
+  nome         String
+  descricao    String   @db.Text
+  criadaEm     DateTime @default(now()) @map("created_at")
+  atualizadaEm DateTime @updatedAt @map("updated_at")
+  @@index([numero])
+  @@map("dicas_vestibulares")
+}
+// ---------- ESTÁGIO (/estagio) ----------
+// Campos: id, numero, titulo, descricao
 model Estagio {
   id           Int      @id @default(autoincrement())
-  ordem        Int      @default(0)
+  numero       Int
   titulo       String
   descricao    String   @db.Text
   criadaEm     DateTime @default(now()) @map("created_at")
   atualizadaEm DateTime @updatedAt @map("updated_at")
-
-  @@index([ordem])
+  @@index([numero])
   @@map("estagios")
 }
-
-// ---------- SIMULADO (questão + alternativas) ----------
-// Para criar com alternativas:
-//   prisma.simulado.create({ data: { enunciado, alternativa: { create: [{ texto, correta }] } } })
-
-model Simulado {
+// ---------- QUESTÕES DO SIMULADO (/questoes) ----------
+// Questão: id, enunciado, explicacao
+// Alternativa: id, texto, correta
+// O campo "correta" NÃO deve ser enviado ao frontend antes da correção
+// (omitir via select/serialização na camada de controller/model).
+//
+// Criar com alternativas:
+//   prisma.questao.create({
+//     data: { enunciado, explicacao, alternativas: { create: [{ texto, correta }] } }
+//   })
+model Questao {
   id           Int           @id @default(autoincrement())
   enunciado    String        @db.Text
   explicacao   String?       @db.Text
-  alternativa  Alternativa[]
+  alternativas Alternativa[]
   criadaEm     DateTime      @default(now()) @map("created_at")
   atualizadaEm DateTime      @updatedAt @map("updated_at")
-
-  @@map("simulados")
+  @@map("questoes")
 }
-
 model Alternativa {
-  id         Int      @id @default(autoincrement())
-  letra      String   @db.Char(1) // A, B, C, D, E
-  texto      String   @db.Text
-  correta    Boolean  @default(false)
-  simuladoId Int      @map("simulado_id")
-  simulado   Simulado @relation(fields: [simuladoId], references: [id], onDelete: Cascade)
-
-  @@unique([simuladoId, letra])
-  @@index([simuladoId])
+  id        Int     @id @default(autoincrement())
+  texto     String  @db.Text
+  correta   Boolean @default(false)
+  questaoId Int     @map("questao_id")
+  questao   Questao @relation(fields: [questaoId], references: [id], onDelete: Cascade)
+  @@index([questaoId])
   @@map("alternativas")
 }
-
-// ---------- VÍDEOS ----------
-
+// ---------- VÍDEOS (/videos) ----------
+// Campos: id, url, categoria, titulo, descricao, fonte
 model Video {
   id           Int      @id @default(autoincrement())
-  titulo       String
-  categoria    String
-  descricao    String?  @db.Text
   url          String
+  categoria    String
+  titulo       String
+  descricao    String?  @db.Text
   fonte        String
   criadaEm     DateTime @default(now()) @map("created_at")
   atualizadaEm DateTime @updatedAt @map("updated_at")
-
   @@map("videos")
 }
-
-// ---------- INTEGRANTES DA EQUIPE ----------
-
+// ---------- SOBRE NÓS (/integrantes) ----------
+// Campos: id, urlFoto, nome, cargo, descricaoCargo
+// Backend: apenas GET e PUT
 model Integrante {
   id             Int      @id @default(autoincrement())
+  urlFoto        String?  @map("url_foto")
   nome           String
   cargo          String
   descricaoCargo String   @map("descricao_cargo") @db.Text
-  fotoUrl        String?  @map("foto_url")
   criadaEm       DateTime @default(now()) @map("created_at")
   atualizadaEm   DateTime @updatedAt @map("updated_at")
-
   @@map("integrantes")
 }

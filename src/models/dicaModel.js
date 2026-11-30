@@ -1,62 +1,43 @@
-import prisma from "../lib/prismaClient.js";
+import prisma from '../lib/prismaClient.js';
 
+const delegates = {
+    'como-estudar': prisma.comoEstudar,
+    aprendizagem: prisma.aprendizagem,
+    vestibulares: prisma.vestibulares,
+};
 
-export default class dicasModel {
-    constructor({
-        id = null,
-        ordem,
-        nome,
-        descricao,
-        tipo,
-        criadaEm,
-        atualizadaEm
-    } = {}) {
-        this.id = id;
-        this.ordem = ordem;
-        this.nome = nome;
-        this.descricao = descricao;
-        this.tipo = tipo,
-        this.criadaEm = criadaEm;
-        this.atualizadaEm = atualizadaEm;
-    }
-    async criar() {
-        return prisma.dicas.create({
-            data: {
-                ordem: this.ordem,
-                nome: this.nome,
-                descricao: this.descricao,
-                tipo: this.tipo,
-                criadaEm: this.criadaEm,
-                atualizadaEm: this.atualizadaEm,
-            },
-        })
-    }
+function delegateFor(tipo) {
+    return delegates[tipo];
+}
 
-
-    async atualizar() {
-        return prisma.dicas.update({
-            where: { id: this.id },
-            data: {
-                ordem: this.ordem,
-                nome: this.nome,
-                descricao: this.descricao,
-                tipo: this.tipo,
-            },
-        });
-    }
+export default class DicaModel {
     static async buscarTodos() {
-        return prisma.dicas.findMany();
+        const grupos = await Promise.all(
+            Object.entries(delegates).map(async ([tipo, delegate]) =>
+                (await delegate.findMany()).map((dica) => ({ ...dica, tipo }))
+            )
+        );
+        return grupos.flat();
     }
 
-
-    static async buscarPorId(id) {
-        const data = await prisma.dicas.findUnique({ where: { id } });
-        if (!data) {
-            return null;
-        }
-        return new dicasModel(data);
+    static async buscarPorId(tipo, id) {
+        const delegate = delegateFor(tipo);
+        if (!delegate) return null;
+        const data = await delegate.findUnique({ where: { id } });
+        return data ? { ...data, tipo } : null;
     }
-      async deletar() {
-    return prisma.dicas.delete({ where: { id: this.id } });
-  }
+
+    static async criar(tipo, data) {
+        const created = await delegateFor(tipo).create({ data });
+        return { ...created, tipo };
+    }
+
+    static async atualizar(tipo, id, data) {
+        const updated = await delegateFor(tipo).update({ where: { id }, data });
+        return { ...updated, tipo };
+    }
+
+    static deletar(tipo, id) {
+        return delegateFor(tipo).delete({ where: { id } });
+    }
 }
